@@ -1,0 +1,12 @@
+.git/
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/.dart_tool/
+**/build/
+**/node_modules/
+**/.env
+**/digitizer.db
+BE_hand_written_digitizer/models/
+BE_hand_written_digitizer/training_data/

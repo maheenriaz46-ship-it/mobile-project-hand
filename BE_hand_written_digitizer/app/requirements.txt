@@ -1,0 +1,4 @@
+torch>=2.5,<3
+transformers>=4.45,<5
+sentencepiece>=0.2
+fpdf2>=2.8,<3

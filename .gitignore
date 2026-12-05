@@ -1,0 +1,32 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Firebase
+node_modules/
+.firebase/
+
+# Flutter / builds
+.dart_tool/
+build/
+dist/
+.gradle/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
+# Dataset aur local database
+BE_hand_written_digitizer/dataset/**/*.zip
+*.db
+
+# Logs aur editor
+*.log
+.vscode/
+.idea/
