@@ -264,13 +264,12 @@ def prepare_text_region(region: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     x1 = min(width, x + ink_width + padding)
     y1 = min(height, y + ink_height + padding)
 
-    # TrOCR was pretrained on natural handwriting scans and can use stroke
-    # color/texture that a hard binary renderer destroys. Keep the untouched
-    # line crop by default; the cleaned binary remains the plausibility mask and
-    # CNN input. The normalized renderer is retained as an opt-in diagnostic.
+    # Notebook rules and phone-camera shadows can overwhelm the sequence
+    # decoder. Use the rule-cleaned rendering by default; keep natural pixels
+    # available as an opt-in diagnostic for clean scans.
     use_original_sequence = os.getenv(
         "OCR_SEQUENCE_USE_ORIGINAL",
-        "true",
+        "false",
     ).lower() in {"1", "true", "yes"}
     if use_original_sequence:
         # Keep the natural pixels, but crop them to exactly the same ink window

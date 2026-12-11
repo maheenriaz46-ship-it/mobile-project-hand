@@ -520,7 +520,7 @@ def _text_line_boxes(binary_image: np.ndarray) -> List[Tuple[int, int, int, int]
     minimum_height = max(7, int(rows * 0.007))
     minimum_width = max(14, int(cols * 0.02))
     padding = max(3, int(min(rows, cols) * 0.004))
-    ignored_header_fraction = float(os.getenv("OCR_IGNORE_HEADER_FRACTION", "0.07"))
+    ignored_header_fraction = float(os.getenv("OCR_IGNORE_HEADER_FRACTION", "0.0"))
     for start_y, end_y in bands:
         if end_y - start_y + 1 < minimum_height:
             continue
