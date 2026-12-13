@@ -45,9 +45,9 @@ def looks_like_sequence_hallucination(text: str) -> bool:
     punctuation_only = [
         token for token in tokens if not re.search(r"[A-Za-z0-9]", token)
     ]
-    if len(tokens) >= 5 and len(punctuation_only) / len(tokens) >= 0.50:
+    if len(tokens) >= 5 and len(punctuation_only) / len(tokens) >= 0.60:
         return True
-    if re.search(r"(?:[:._-]\s*){4,}", text):
+    if re.search(r"(?:[:._-]\s*){6,}", text):
         return True
     if re.search(r"(?:\b[0-9]\b[\s,]*){6,}", text):
         return True
@@ -101,9 +101,10 @@ def prepare_text_region(region: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     # crosses through a word. The rule itself is normally neutral gray and
     # lighter than black ink; blue/purple ballpoint is identified by hue.
     hsv = cv2.cvtColor(source_color, cv2.COLOR_BGR2HSV)
+    # S≥60 excludes pale blue notebook ruling (S≈30-50); real ballpoint is S≈60+.
     saturated_pen = cv2.inRange(
         hsv,
-        np.array([72, 32, 20], dtype=np.uint8),
+        np.array([72, 60, 20], dtype=np.uint8),
         np.array([158, 255, 250], dtype=np.uint8),
     )
 

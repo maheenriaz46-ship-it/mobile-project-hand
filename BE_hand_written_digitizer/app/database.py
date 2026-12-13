@@ -21,7 +21,7 @@ if all((db_user, db_password, db_host, db_port, db_name)):
     )
     engine = create_engine(DATABASE_URL)
 else:
-    sqlite_path = os.path.abspath(
+    sqlite_path = os.getenv("SQLITE_PATH") or os.path.abspath(
         os.path.join(os.path.dirname(__file__), "..", "digitizer.db")
     )
     DATABASE_URL = f"sqlite:///{sqlite_path}"

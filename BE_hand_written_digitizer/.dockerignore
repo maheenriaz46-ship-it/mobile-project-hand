@@ -1,0 +1,12 @@
+**/__pycache__/
+**/*.py[cod]
+digitizer.db
+# Local fine-tuned TrOCR model directories (large; mount or download at runtime)
+models/
+# Training artefacts not needed in the production image
+dataset/
+ml_model/
+tests/
+ocr_evaluation/
+*.ipynb
+test_*.py

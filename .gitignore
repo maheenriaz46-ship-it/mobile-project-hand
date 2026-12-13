@@ -16,9 +16,6 @@ dist/
 .gradle/
 
 # Secrets
-.env
-.env.*
-!.env.example
 *serviceAccount*.json
 *firebase-adminsdk*.json
 

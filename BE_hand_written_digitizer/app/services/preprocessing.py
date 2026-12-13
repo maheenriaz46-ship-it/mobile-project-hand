@@ -94,9 +94,11 @@ def preprocess_image(image: np.ndarray) -> np.ndarray:
     # blue-to-purple ink independently of brightness. Red notebook margins and
     # neutral gray page rules are outside this hue range.
     hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+    # Saturation minimum of 60 deliberately excludes pale blue notebook rules
+    # (S≈30-50) while keeping medium-to-saturated ballpoint ink (S≈60+).
     colored_ink = cv2.inRange(
         hsv,
-        np.array([72, 32, 20], dtype=np.uint8),
+        np.array([72, 60, 20], dtype=np.uint8),
         np.array([158, 255, 250], dtype=np.uint8),
     )
     # Saturated pen pixels may be locally brighter than their paper
@@ -408,11 +410,12 @@ def _diagram_boxes(binary_image: np.ndarray) -> List[Tuple[int, int, int, int]]:
             boxes.append((x, y, w, h))
 
     if has_regular_page_ruling:
-        boxes = [
-            box
-            for box in boxes
-            if not (box[2] >= cols * 0.80 and box[3] >= rows * 0.55)
-        ]
+        # Ruled notebook paper makes the structural detector unreliable: the
+        # rules themselves, any border the user drew, and vertical margin lines
+        # all pass the horizontal+vertical evidence test. Diagrams on lined
+        # paper are rare enough that the false-positive cost outweighs any
+        # benefit, so suppress all structural detections on ruled pages.
+        return []
 
     # A rectangle can be found both by its straight strokes and by its closed
     # contour.  Keep only one region for the same physical diagram.
@@ -447,11 +450,15 @@ def _text_line_boxes(binary_image: np.ndarray) -> List[Tuple[int, int, int, int]
     # Sparse page-rule residue can make nearly every row look active and join
     # an entire page into one band. Require enough horizontal ink to indicate
     # a real handwriting row while retaining short handwritten lines.
-    minimum_ink = max(10, int(cols * 0.03))
+    # 5 % of page width filters isolated letter dots / rule residue while
+    # keeping words that only occupy a portion of the line.
+    minimum_ink = max(20, int(cols * 0.05))
     active_rows = row_ink >= minimum_ink
-    # TrOCR expects one text line per image. A larger gap here merges several
-    # notebook lines into a paragraph and causes the decoder to hallucinate.
-    max_gap = max(5, int(rows * 0.002))
+    # Ascending strokes (capital M, L, etc.) can reach 20-30 px above the
+    # main letter body, creating a gap that splits one text line into two
+    # bands.  25 px bridges those intra-line gaps while adjacent ruled-paper
+    # lines are typically 50-150 px apart and will not merge.
+    max_gap = max(25, int(rows * 0.03))
     bands: List[Tuple[int, int]] = []
     start = None
     last = None

@@ -132,7 +132,7 @@ def extract_text_from_regions(
         minimum_confidence = float(
             os.getenv(
                 "OCR_MIN_LINE_CONFIDENCE",
-                os.getenv("OCR_MIN_WORD_CONFIDENCE", "0.55"),
+                os.getenv("OCR_MIN_WORD_CONFIDENCE", "0.40"),
             )
         )
         result = [("", has_border) for has_border in border_flags]
@@ -143,18 +143,17 @@ def extract_text_from_regions(
             if offset < len(recognized_lines):
                 text, confidence = recognized_lines[offset]
                 text = " ".join(text.strip().split())
-                if (
-                    text
-                    and confidence >= minimum_confidence
-                    and not looks_like_sequence_hallucination(text)
-                ):
+                hallucination = looks_like_sequence_hallucination(text)
+                logger.warning(
+                    "OCR line %d: conf=%.3f hallu=%s text=%r",
+                    index, confidence, hallucination, text,
+                )
+                if text and confidence >= minimum_confidence and not hallucination:
                     accepted_lines.append((index, text, confidence))
                 else:
-                    logger.info(
-                        "Rejecting uncertain OCR line %d guess %r (confidence %.3f)",
-                        index,
-                        text,
-                        confidence,
+                    logger.warning(
+                        "Rejecting OCR line %d (conf=%.3f hallu=%s): %r",
+                        index, confidence, hallucination, text,
                     )
             else:
                 logger.info(
@@ -209,10 +208,21 @@ def extract_text_from_regions(
 
         return result
     except Exception as exc:
-        logger.warning("Sequence OCR unavailable; suppressing unsafe CNN fallback: %s", exc)
+        logger.warning("Sequence OCR unavailable; using letters CNN fallback: %s", exc)
         result = [("", has_border) for has_border in border_flags]
         for index, calibrated_text in calibrated_matches.items():
             result[index] = (calibrated_text, border_flags[index])
+        uncalibrated = [i for i in plausible_indexes if i not in calibrated_matches]
+        if uncalibrated:
+            try:
+                letter_hypotheses = extract_letters_hypotheses_batch(
+                    [cleaned_regions[i] for i in uncalibrated]
+                )
+                for i, hypothesis in zip(uncalibrated, letter_hypotheses):
+                    if hypothesis.text.strip():
+                        result[i] = (hypothesis.text, border_flags[i])
+            except Exception as cnn_exc:
+                logger.warning("Letters CNN fallback also failed: %s", cnn_exc)
         return result
 
 

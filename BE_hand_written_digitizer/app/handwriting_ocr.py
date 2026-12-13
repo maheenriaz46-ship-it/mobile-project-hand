@@ -178,31 +178,39 @@ def recognize_lines_with_confidence(
 
     import torch
 
+    num_beams = max(1, int(os.getenv("OCR_NUM_BEAMS", "4")))
+
     with torch.inference_mode():
         generated = model.generate(
             pixel_values,
-            # The page pipeline supplies complete handwriting lines. Keep
-            # enough decoder budget for a full line without letting a noisy
-            # crop generate an unbounded transcript.
             max_new_tokens=max(
                 16,
-                int(os.getenv("OCR_MAX_NEW_TOKENS", "64")),
+                int(os.getenv("OCR_MAX_NEW_TOKENS", "128")),
             ),
-            num_beams=1,
+            num_beams=num_beams,
             return_dict_in_generate=True,
             output_scores=True,
         )
     texts = processor.batch_decode(generated.sequences, skip_special_tokens=True)
+    normalized = [" ".join(text.strip().split()) for text in texts]
 
-    # For TrOCR the first sequence item is the decoder start token and each
-    # subsequent item corresponds to one entry in ``generated.scores``.
+    # With beam search, sequences_scores holds the length-normalised sum of
+    # log-probs for the best beam — equivalent to geometric-mean probability.
+    if num_beams > 1 and hasattr(generated, "sequences_scores"):
+        confidence = torch.exp(generated.sequences_scores.cpu())
+        return list(zip(normalized, confidence.tolist()))
+
+    # Greedy decoding: compute geometric-mean confidence from per-step scores.
     sequence_ids = generated.sequences[:, 1:1 + len(generated.scores)]
     batch_size = sequence_ids.shape[0]
     log_probability_sum = torch.zeros(batch_size, dtype=torch.float32)
     token_counts = torch.zeros(batch_size, dtype=torch.float32)
     active = torch.ones(batch_size, dtype=torch.bool)
-    pad_token_id = model.config.pad_token_id
-    eos_token_id = model.config.eos_token_id
+    # VisionEncoderDecoderConfig in transformers 5.x moved pad/eos token ids
+    # to the decoder sub-config. Fall back through the hierarchy gracefully.
+    decoder_cfg = getattr(model.config, "decoder", None)
+    pad_token_id = getattr(model.config, "pad_token_id", None) or getattr(decoder_cfg, "pad_token_id", None)
+    eos_token_id = getattr(model.config, "eos_token_id", None) or getattr(decoder_cfg, "eos_token_id", None)
 
     for step, logits in enumerate(generated.scores):
         token_ids = sequence_ids[:, step]
@@ -217,7 +225,6 @@ def recognize_lines_with_confidence(
             active &= token_ids.ne(eos_token_id).cpu()
 
     confidence = torch.exp(log_probability_sum / token_counts.clamp_min(1.0))
-    normalized = [" ".join(text.strip().split()) for text in texts]
     return list(zip(normalized, confidence.tolist()))
 
 
